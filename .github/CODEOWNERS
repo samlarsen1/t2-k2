@@ -1,0 +1,8 @@
+# Code and configuration that decide or place real orders. GitHub asks the owner to review
+# changes here; it only blocks a merge if the main ruleset requires code owner review.
+/src/t2k2/ @samlarsen1
+/config/ @samlarsen1
+/deploy/ @samlarsen1
+
+# What guards those changes
+/.github/ @samlarsen1
