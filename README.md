@@ -79,7 +79,6 @@ retry could sell twice. Re-running is safe: tickers with a pending sell are skip
 
 ```
 t2-k2/
-├── config/strategy.yaml  # selling rules used until T2_CONFIG_DIR is set
 ├── examples/             # made-up configuration, copied from t2-hq; never places an order
 ├── src/t2k2/
 │   ├── cli.py            # `t2k2-harvest` entrypoint: table output, locks, run report, exit codes
@@ -180,7 +179,7 @@ one up. T2-K2 uses the first of these:
 1. `T2_CONFIG_DIR`, such as `../t2-config`, starting at this app's own folder: the `sell` section of
    its `strategy.yaml`, and `yahoo_symbols` in its `stocks.yaml`. If the folder, a file or a setting is
    missing, the run stops.
-2. This repository's `config/strategy.yaml`, while it has one.
+2. A `config/strategy.yaml` of your own in this checkout, if there is one. Git ignores it.
 3. The made-up files in [`examples/`](examples). **`--execute` is refused on these**, and on a copy of
    them whose rules haven't been changed.
 
@@ -293,7 +292,7 @@ first, or the deploy stops before enabling anything.
 |---------|-------------|
 | `Trading212 API error 401` / `403` | Wrong key or secret, or the key lacks a permission (see Prerequisites). Live keys don't work against demo and vice versa. |
 | `Trading212 API error: ... timed out; the order may have been placed` | Check open orders in the Trading212 app before re-running. A re-run skips tickers with a pending sell anyway. |
-| `SKIP market data unavailable: no Yahoo symbol for ...` | Add the ticker under `yahoo_symbols` in `stocks.yaml` (or in `config/strategy.yaml`, if that is in use). |
+| `SKIP market data unavailable: no Yahoo symbol for ...` | Add the ticker under `yahoo_symbols` in `stocks.yaml`. |
 | `refusing to place real orders on the made-up example rules` | Set `T2_CONFIG_DIR` to your own configuration. |
 | `SKIP only N closes; need M` | Recent listing; not enough history for the configured periods. |
 | `SKIP rounded sell quantity is zero` | The position is small, or its shares are held in a pie. |
