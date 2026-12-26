@@ -42,3 +42,6 @@ reports/
 
 # Run reports, data and caches written by deployed runs
 var/
+
+# Your own stocks, rules and schedules never go in this public repository: see examples/
+/config/
