@@ -20,7 +20,7 @@ GitHub owner as this one.
 | `t2-3po` | advisory council; reviews theses, strategy and configuration; read-only |
 | `t2-hq` | hub: plan, architecture, and the orchestrator and Telegram interface |
 
-T2-K2 is the sell side of the execution layer. It trades by the rules in `config/strategy.yaml`, with no LLM and no approval step in the order path. `t2-3po` reads that file to suggest changes; a suggestion only takes effect as a reviewed change to it. It runs on its own and doesn't need the other repos to be running.
+T2-K2 is the sell side of the execution layer. It trades by the `sell` rules in your private configuration (see [Strategy](#strategy)), with no LLM and no approval step in the order path. `t2-3po` reads that file to suggest changes; a suggestion only takes effect as a reviewed change to it. It runs on its own and doesn't need the other repos to be running.
 
 ---
 
@@ -79,7 +79,8 @@ retry could sell twice. Re-running is safe: tickers with a pending sell are skip
 
 ```
 t2-k2/
-├── config/strategy.yaml  # overbought + harvesting rules (edit this)
+├── config/strategy.yaml  # selling rules used until T2_CONFIG_DIR is set
+├── examples/             # made-up configuration, copied from t2-hq; never places an order
 ├── src/t2k2/
 │   ├── cli.py            # `t2k2-harvest` entrypoint: table output, locks, run report, exit codes
 │   ├── config.py         # env var settings (T212_*, T2K2_*)
@@ -87,6 +88,8 @@ t2-k2/
 │   ├── models.py         # pydantic models (extra attributes kept)
 │   ├── market.py         # Yahoo Finance closes, T212→Yahoo symbols, RSI/SMA/% change
 │   ├── strategy.py       # strategy file validation, overbought signals, order sizing (pure)
+│   ├── rules.py          # finds the rules: private folder, config/, or examples
+│   ├── t2config.py       # vendored from t2-hq: finds the T2_CONFIG_DIR folder
 │   ├── harvest.py        # orchestration: fetch → evaluate → dry run / place
 │   └── t2contract.py     # vendored from t2-hq: run reports, exit codes, locks
 ├── deploy/systemd/       # unit templates installed by t2-hq's bin/t2-deploy
@@ -118,7 +121,7 @@ uv run t2k2-harvest
 # Dry run, writing the run report (indicators, signals, orders) to a chosen file
 uv run t2k2-harvest --report reports/harvest.json
 
-# Use another strategy file
+# Use another file of selling rules (the contents of `sell`, without the heading)
 uv run t2k2-harvest --strategy config/my-strategy.yaml
 
 # Place the sell orders
@@ -170,8 +173,19 @@ ideally with `--execute` once against the demo account.
 
 ### Strategy
 
-All thresholds live in [`config/strategy.yaml`](config/strategy.yaml), commented in place.
-Unknown keys are rejected, so a typo fails the run instead of silently using a default.
+The rules are your own, and live in a private folder that all the T2 apps share. The
+[guide in t2-hq](https://github.com/samlarsen1/t2-hq/blob/main/examples/README.md) explains how to set
+one up. T2-K2 uses the first of these:
+
+1. `T2_CONFIG_DIR`, such as `../t2-config`, starting at this app's own folder: the `sell` section of
+   its `strategy.yaml`, and `yahoo_symbols` in its `stocks.yaml`. If the folder, a file or a setting is
+   missing, the run stops.
+2. This repository's `config/strategy.yaml`, while it has one.
+3. The made-up files in [`examples/`](examples). **`--execute` is refused on these**, and on a copy of
+   them whose rules haven't been changed.
+
+Unknown keys are rejected, so a typo fails the run instead of silently using a default. Each run report
+records the configuration's folder and Git commit under `result.config`.
 
 - `exclude_tickers`: Trading212 tickers never to sell (core holdings).
 - `yahoo_symbols`: fixes for tickers the automatic mapping gets wrong. The mapping handles
@@ -264,7 +278,8 @@ first, or the deploy stops before enabling anything.
 | `T212_API_KEY` | yes | — | Trading212 API key |
 | `T212_API_SECRET` | yes | — | Trading212 API secret |
 | `T212_BASE_URL` | no | `https://live.trading212.com` | `https://demo.trading212.com` for the demo account; no other hosts are allowed |
-| `T2K2_STRATEGY_FILE` | no | `config/strategy.yaml` | Strategy file; `--strategy` overrides it |
+| `T2_CONFIG_DIR` | no | — | Private configuration folder, such as `../t2-config` (see [Strategy](#strategy)) |
+| `T2K2_STRATEGY_FILE` | no | — | A file of selling rules, instead of that folder; not both. `--strategy` overrides either |
 | `T2_RUNS_DIR` | no | `var/runs` | Where run reports go |
 | `T2_LOCK_DIR` | no | `/run/user/<uid>/t2` | Where the run and Trading212 locks live |
 | `T2_T212_LOCK_TIMEOUT` | no | `600` | Seconds to wait for the shared Trading212 lock before skipping |
@@ -278,7 +293,8 @@ first, or the deploy stops before enabling anything.
 |---------|-------------|
 | `Trading212 API error 401` / `403` | Wrong key or secret, or the key lacks a permission (see Prerequisites). Live keys don't work against demo and vice versa. |
 | `Trading212 API error: ... timed out; the order may have been placed` | Check open orders in the Trading212 app before re-running. A re-run skips tickers with a pending sell anyway. |
-| `SKIP market data unavailable: no Yahoo symbol for ...` | Add the ticker under `yahoo_symbols` in the strategy file. |
+| `SKIP market data unavailable: no Yahoo symbol for ...` | Add the ticker under `yahoo_symbols` in `stocks.yaml` (or in `config/strategy.yaml`, if that is in use). |
+| `refusing to place real orders on the made-up example rules` | Set `T2_CONFIG_DIR` to your own configuration. |
 | `SKIP only N closes; need M` | Recent listing; not enough history for the configured periods. |
 | `SKIP rounded sell quantity is zero` | The position is small, or its shares are held in a pie. |
 | `Strategy error: invalid strategy file` | The message names the bad key and why. |

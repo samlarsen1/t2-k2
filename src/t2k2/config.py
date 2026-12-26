@@ -9,7 +9,6 @@ from pathlib import Path
 LIVE_BASE_URL = "https://live.trading212.com"
 DEMO_BASE_URL = "https://demo.trading212.com"
 ALLOWED_BASE_URLS = frozenset({LIVE_BASE_URL, DEMO_BASE_URL})
-DEFAULT_STRATEGY_FILE = Path("config/strategy.yaml")
 
 
 class ConfigError(Exception):
@@ -24,14 +23,16 @@ class Settings:
         api_key: Trading212 API key.
         api_secret: Trading212 API secret.
         base_url: Trading212 live or demo base URL.
-        strategy_file: Path to the strategy YAML.
+        config_dir: The private configuration folder (``T2_CONFIG_DIR``), as written.
+        strategy_file: A rules file of T2-K2's own, instead of that folder.
         log_level: Logging level name.
     """
 
     api_key: str = field(repr=False)
     api_secret: str = field(repr=False)
     base_url: str = LIVE_BASE_URL
-    strategy_file: Path = DEFAULT_STRATEGY_FILE
+    config_dir: str | None = None
+    strategy_file: Path | None = None
     log_level: str = "INFO"
 
     @property
@@ -66,6 +67,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         api_key=env["T212_API_KEY"],
         api_secret=env["T212_API_SECRET"],
         base_url=base_url,
-        strategy_file=Path(env.get("T2K2_STRATEGY_FILE") or DEFAULT_STRATEGY_FILE),
+        config_dir=env.get("T2_CONFIG_DIR", "").strip() or None,
+        strategy_file=Path(file) if (file := env.get("T2K2_STRATEGY_FILE")) else None,
         log_level=env.get("LOG_LEVEL", "INFO").upper(),
     )

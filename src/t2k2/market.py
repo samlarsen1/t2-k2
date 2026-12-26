@@ -66,7 +66,7 @@ def to_yahoo_symbol(t212_ticker: str, overrides: Mapping[str, str] | None = None
     if match and match["exchange"] in EXCHANGE_SUFFIX:
         return match["symbol"].rstrip(".") + EXCHANGE_SUFFIX[match["exchange"]]
     raise MarketDataError(
-        f"no Yahoo symbol for {t212_ticker}; add it under yahoo_symbols in the strategy file"
+        f"no Yahoo symbol for {t212_ticker}; add it under yahoo_symbols in the configuration"
     )
 
 
