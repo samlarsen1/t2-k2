@@ -22,7 +22,8 @@ from .client import Trading212Client, Trading212Error
 from .config import ConfigError, load_settings
 from .harvest import HarvestReport, run_harvest
 from .market import YahooPriceHistory
-from .strategy import StrategyError, load_strategy
+from .rules import load_rules
+from .strategy import StrategyError
 from .t2contract import Exit, RunReport, Skipped, run_lock, t212_lock
 
 DROID = "t2-k2"
@@ -60,8 +61,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         "--execute", action="store_true", help="place the sell orders (default: dry run)"
     )
     parser.add_argument(
-        "--strategy", type=Path, help="strategy YAML (default: T2K2_STRATEGY_FILE or "
-        "config/strategy.yaml)"
+        "--strategy", type=Path, help="a selling rules YAML file, instead of the "
+        "configuration that T2_CONFIG_DIR names"
     )
     parser.add_argument(
         "--report",
@@ -127,10 +128,18 @@ def run(args: argparse.Namespace, report: RunReport) -> Exit:
     log = structlog.get_logger("t2k2")
 
     try:
-        strategy = load_strategy(args.strategy or settings.strategy_file)
+        rules = load_rules(settings, args.strategy)
     except StrategyError as exc:
         print(f"Strategy error: {exc}", file=sys.stderr)
         return report.finish(Exit.CONFIG, "strategy error", errors=[str(exc)])
+    source = {"config": rules.source}
+    log.info("configuration", **rules.source)
+    for note in rules.notes:
+        log.warning("configuration_note", note=note)
+    if args.execute and rules.is_example:
+        problem = "refusing to place real orders on the made-up example rules"
+        print(f"Configuration error: {problem}", file=sys.stderr)
+        return report.finish(Exit.CONFIG, "configuration error", source, errors=[problem])
 
     if args.execute:
         log.warning("live_orders_enabled", base_url=settings.base_url, live=settings.is_live)
@@ -143,20 +152,20 @@ def run(args: argparse.Namespace, report: RunReport) -> Exit:
                 settings.api_key, settings.api_secret, base_url=settings.base_url
             ) as client,
         ):
-            harvest = run_harvest(client, YahooPriceHistory(), strategy, execute=args.execute)
+            harvest = run_harvest(client, YahooPriceHistory(), rules.strategy, execute=args.execute)
     except Skipped as exc:
         print(f"Skipped: {exc.reason}", file=sys.stderr)
-        return report.finish(Exit.SKIPPED, exc.reason, {"skipped": "lock_busy"})
+        return report.finish(Exit.SKIPPED, exc.reason, {"skipped": "lock_busy", **source})
     except Trading212Error as exc:
         print(f"Trading212 error: {exc}", file=sys.stderr)
-        return report.finish(Exit.FAILED, "Trading212 API error", errors=[str(exc)])
+        return report.finish(Exit.FAILED, "Trading212 API error", source, errors=[str(exc)])
 
     print(format_report(harvest))
     failed = harvest.failed_orders
     return report.finish(
         Exit.FAILED if failed else Exit.OK,
         _summary(harvest),
-        harvest.to_dict(),
+        {**harvest.to_dict(), **source},
         errors=[f"{failed} sell orders couldn't be placed or cancelled"] if failed else None,
     )
 

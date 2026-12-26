@@ -13,7 +13,8 @@ def test_defaults() -> None:
     settings = load_settings(CREDS)
     assert settings.base_url == LIVE_BASE_URL
     assert settings.is_live
-    assert settings.strategy_file == Path("config/strategy.yaml")
+    assert settings.strategy_file is None
+    assert settings.config_dir is None
     assert settings.log_level == "INFO"
 
 
@@ -23,12 +24,14 @@ def test_demo_and_overrides() -> None:
             **CREDS,
             "T212_BASE_URL": DEMO_BASE_URL + "/",
             "T2K2_STRATEGY_FILE": "my.yaml",
+            "T2_CONFIG_DIR": " ../t2-config ",
             "LOG_LEVEL": "debug",
         }
     )
     assert settings.base_url == DEMO_BASE_URL
     assert not settings.is_live
     assert settings.strategy_file == Path("my.yaml")
+    assert settings.config_dir == "../t2-config"
     assert settings.log_level == "DEBUG"
 
 

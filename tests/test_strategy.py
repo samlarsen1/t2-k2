@@ -18,8 +18,6 @@ from t2k2.strategy import (
 
 from .payloads import flat_closes, position, rising_closes
 
-REPO_STRATEGY = Path(__file__).resolve().parents[1] / "config" / "strategy.yaml"
-
 
 def make_position(**kwargs: float) -> Position:
     defaults: dict[str, float] = {"quantity": 10, "average_price": 100.0, "current_price": 160.0}
@@ -33,15 +31,6 @@ def make_position(**kwargs: float) -> Position:
             available=kwargs.get("available"),
         )
     )
-
-
-def test_repo_strategy_file_is_valid() -> None:
-    strategy = load_strategy(REPO_STRATEGY)
-    assert strategy.overbought.min_signals == 2
-    assert strategy.harvest.order_type == "limit"
-    assert strategy.harvest.limit_offset_pct == 0.0
-    assert strategy.harvest.time_validity == "GOOD_TILL_CANCEL"
-    assert strategy.harvest.order_expiry_days == 7
 
 
 def test_load_rejects_unknown_keys(tmp_path: Path) -> None:

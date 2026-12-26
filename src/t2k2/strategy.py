@@ -104,8 +104,17 @@ def load_strategy(path: Path) -> Strategy:
         raise StrategyError(f"can't read strategy file {path}: {exc.strerror}") from exc
     except yaml.YAMLError as exc:
         raise StrategyError(f"strategy file {path} is not valid YAML") from exc
+    return validate_strategy(raw or {}, path)
+
+
+def validate_strategy(raw: object, path: Path) -> Strategy:
+    """Validate rules that were read from ``path``, which the error message names.
+
+    Raises:
+        StrategyError: If a rule is unknown or invalid.
+    """
     try:
-        return Strategy.model_validate(raw or {})
+        return Strategy.model_validate(raw)
     except ValidationError as exc:
         details = "; ".join(
             f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in exc.errors()

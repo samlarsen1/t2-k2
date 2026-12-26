@@ -16,6 +16,12 @@ from .test_harvest import FakeBroker, FakePrices
 
 CREDS = {"T212_API_KEY": "k", "T212_API_SECRET": "s", "T212_BASE_URL": "https://demo.trading212.com"}
 
+# Rules that both of the holdings in payloads.py meet
+RULES = """
+overbought: {rsi_min: 70, min_pct_above_sma: 15, min_run_up_pct: 20, min_signals: 2}
+harvest: {min_gain_pct: 25, gain_fraction: 0.5, limit_offset_pct: 0}
+"""
+
 
 @pytest.fixture(autouse=True)
 def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -23,10 +29,11 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("T2_LOCK_DIR", str(tmp_path / "locks"))
     monkeypatch.setenv("T2_RUNS_DIR", str(tmp_path / "runs"))
-    for name in ("T212_API_KEY", "T212_API_SECRET", "T212_BASE_URL", "T2K2_STRATEGY_FILE"):
+    for name in ("T212_API_KEY", "T212_API_SECRET", "T212_BASE_URL", "T2_CONFIG_DIR"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(cli, "load_dotenv", lambda: False)
-    strategy = Path(__file__).resolve().parents[1] / "config" / "strategy.yaml"
+    strategy = tmp_path / "rules.yaml"
+    strategy.write_text(RULES)
     monkeypatch.setenv("T2K2_STRATEGY_FILE", str(strategy))
 
 
