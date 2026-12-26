@@ -100,7 +100,7 @@ def format_report(report: HarvestReport) -> str:
 
 def _version() -> str:
     try:
-        return version("t2-k2")
+        return version("t2k2")
     except PackageNotFoundError:
         return "unknown"
 

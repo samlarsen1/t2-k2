@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -134,3 +135,9 @@ def test_held_lock_skips_without_touching_the_broker(
         assert cli.main(["--execute"]) == cli.EXIT_SKIPPED
     assert broker.placed == []
     assert only_report(tmp_path)["status"] == "skipped"
+
+
+def test_reports_carry_the_released_version() -> None:
+    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    released = tomllib.loads(pyproject.read_text("utf-8"))["project"]["version"]
+    assert cli._version() == released
