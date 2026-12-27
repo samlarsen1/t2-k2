@@ -1,7 +1,7 @@
 """Finds the selling rules: the private configuration folder, this repository's file, or examples.
 
-The folder's ``strategy.yaml`` holds every droid's rules; T2-K2 reads its ``sell`` section, and the
-``yahoo_symbols`` in ``stocks.yaml``. ``t2config.py`` finds the folder.
+The folder's ``strategy.yaml`` holds every droid's rules; T2-K2 reads its ``sell`` section, and each
+stock's strategy and the ``yahoo_symbols`` in ``stocks.yaml``. ``t2config.py`` finds the folder.
 """
 
 from __future__ import annotations
@@ -56,6 +56,33 @@ def _read(path: Path) -> dict[str, Any]:
     return raw
 
 
+def _stock_strategies(path: Path, stocks: dict[str, Any]) -> dict[str, str]:
+    """Each listed stock's strategy, by its Trading212 ticker."""
+    found: dict[str, str] = {}
+    try:
+        for market in stocks["markets"].values():
+            for stock in market["tickers"]:
+                ticker, name = stock["t212_ticker"], stock["strategy"]
+                if not isinstance(ticker, str) or not isinstance(name, str) or ticker in found:
+                    raise ValueError
+                found[ticker] = name
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise StrategyError(
+            f"{path}: every stock needs a t212_ticker and a strategy, and is listed once"
+        ) from exc
+    return found
+
+
+def _check_names(path: Path, by_strategy: object, buy: object) -> None:
+    """Stop on a misspelt strategy: its stocks would quietly sell the usual amount instead."""
+    modes = buy.get("modes") if isinstance(buy, dict) else None
+    known = set(modes) if isinstance(modes, dict) else set()
+    names = by_strategy if isinstance(by_strategy, dict) else {}
+    unknown = sorted(str(name) for name in names if name not in known)
+    if unknown:
+        raise StrategyError(f"{path}: sell.by_strategy has no such strategy: {', '.join(unknown)}")
+
+
 def _from_folder(folder: ConfigFolder) -> Strategy:
     path = folder.file(STRATEGY)
     raw = _read(path)
@@ -65,14 +92,23 @@ def _from_folder(folder: ConfigFolder) -> Strategy:
         raise StrategyError(f"{path}: sell is not a set of named settings")
     if "yahoo_symbols" in raw["sell"]:
         raise StrategyError(f"{path}: yahoo_symbols belongs in {STOCKS}")
+    if "stock_strategies" in raw["sell"]:
+        raise StrategyError(f"{path}: a stock's strategy belongs in {STOCKS}")
+    by_strategy = raw["sell"].get("by_strategy")
+    _check_names(path, by_strategy, raw["buy"])
 
     stocks = folder.file(STOCKS)
+    listed = _read(stocks)
     try:
-        symbols = _SYMBOLS.validate_python(_read(stocks).get("yahoo_symbols") or {})
+        symbols = _SYMBOLS.validate_python(listed.get("yahoo_symbols") or {})
     except ValidationError as exc:
         raise StrategyError(f"{stocks}: yahoo_symbols must map codes to symbols") from exc
 
-    strategy = validate_strategy({**raw["sell"], "yahoo_symbols": symbols}, path)
+    # Only needed, so only checked, when the strategies change what is sold.
+    strategies = _stock_strategies(stocks, listed) if by_strategy else {}
+    strategy = validate_strategy(
+        {**raw["sell"], "yahoo_symbols": symbols, "stock_strategies": strategies}, path
+    )
     # A setting left out would quietly take a default that the operator never chose.
     unset = [
         f"sell.{name}.{key}"
@@ -93,7 +129,7 @@ def _is_the_example(strategy: Strategy, app_dir: Path) -> bool:
         example = _from_folder(find_config(app_dir, None, _NEEDS))
     except (ConfigFolderError, StrategyError):
         return False
-    unnamed: dict[str, Any] = {"yahoo_symbols": {}}
+    unnamed: dict[str, Any] = {"yahoo_symbols": {}, "by_strategy": {}, "stock_strategies": {}}
     return strategy.model_copy(update=unnamed) == example.model_copy(update=unnamed)
 
 
@@ -123,6 +159,8 @@ def load_rules(settings: Settings, chosen: Path | None = None, app_dir: Path = A
 
     if file is not None:
         strategy = load_strategy(file)
+        if strategy.by_strategy:
+            raise StrategyError(f"{file}: by_strategy needs {SETTING}, whose {STOCKS} it looks up")
         source: dict[str, object] = {"folder": file.parent.name, "example": False, "commit": None}
     else:
         try:

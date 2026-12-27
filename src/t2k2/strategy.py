@@ -76,14 +76,33 @@ class HarvestRules(_Strict):
     quantity_decimals: int = Field(2, ge=0, le=8)
 
 
+class SellAmount(_Strict):
+    """How much to sell of the stocks on one strategy, instead of the amounts in ``harvest``."""
+
+    gain_fraction: float = Field(gt=0, le=1)
+    max_position_sell_pct: float = Field(gt=0, le=100)
+
+
 class Strategy(_Strict):
     """The whole strategy file."""
 
     overbought: OverboughtRules = OverboughtRules()
     harvest: HarvestRules = HarvestRules()
+    # Strategy name in stocks.yaml -> how much to sell of the stocks that use it
+    by_strategy: dict[str, SellAmount] = Field(default_factory=dict)
     max_orders_per_run: int = Field(3, ge=0)
     exclude_tickers: frozenset[str] = frozenset()
     yahoo_symbols: dict[str, str] = Field(default_factory=dict)
+    # Trading212 ticker -> its strategy, from stocks.yaml
+    stock_strategies: dict[str, str] = Field(default_factory=dict)
+
+    def harvest_for(self, ticker: str) -> tuple[HarvestRules, str | None]:
+        """The harvest rules for one holding, and the strategy that changed them, if one did."""
+        name = self.stock_strategies.get(ticker)
+        amount = self.by_strategy.get(name) if name is not None else None
+        if amount is None:
+            return self.harvest, None
+        return self.harvest.model_copy(update=amount.model_dump()), name
 
 
 def load_strategy(path: Path) -> Strategy:
@@ -172,6 +191,8 @@ class Decision:
     indicators: Indicators | None = None
     signals: tuple[str, ...] = ()
     order: SellOrder | None = None
+    # The strategy whose amounts sized the order; None for the amounts in ``harvest``
+    sized_by: str | None = None
 
 
 def compute_indicators(closes: Sequence[float], rules: OverboughtRules) -> Indicators:
@@ -300,10 +321,11 @@ def evaluate(position: Position, closes: Sequence[float], strategy: Strategy) ->
             gain_pct, indicators, signals,
         )
 
-    order = size_order(position, strategy.harvest)
+    harvest, chosen_by = strategy.harvest_for(position.ticker)
+    order = size_order(position, harvest)
     if isinstance(order, str):
         return Decision(position.ticker, Action.SKIP, order, gain_pct, indicators, signals)
     return Decision(
         position.ticker, Action.HARVEST, "overbought: " + "; ".join(signals),
-        gain_pct, indicators, signals, order,
+        gain_pct, indicators, signals, order, chosen_by,
     )
