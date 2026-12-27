@@ -1,6 +1,6 @@
 [project]
 name = "t2k2"
-version = "0.4.0"
+dynamic = ["version"]
 description = "Gain-harvesting droid: trims overbought Trading212 holdings to lock in profits"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -31,12 +31,19 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+# The first two numbers. The release tags count the last one (see CLAUDE.md).
+path = "VERSION"
+pattern = '(?P<version>\d+\.\d+)'
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/t2k2"]
 
 [tool.uv]
 # Supply-chain cooldown: ignore package versions published in the last 7 days
 exclude-newer = "7 days"
+# Rebuild the installed package when VERSION changes too
+cache-keys = [{ file = "pyproject.toml" }, { file = "VERSION" }]
 
 [tool.ruff]
 line-length = 100
