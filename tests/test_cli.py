@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -144,7 +143,9 @@ def test_held_lock_skips_without_touching_the_broker(
     assert only_report(tmp_path)["status"] == "skipped"
 
 
-def test_reports_carry_the_released_version() -> None:
-    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
-    released = tomllib.loads(pyproject.read_text("utf-8"))["project"]["version"]
-    assert cli._version() == released
+def test_reports_carry_the_released_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("T2_VERSION", "9.8.7")
+    assert cli._version() == "9.8.7"
+    monkeypatch.delenv("T2_VERSION")
+    series = Path(__file__).resolve().parents[1] / "VERSION"
+    assert cli._version() == series.read_text("utf-8").strip()
