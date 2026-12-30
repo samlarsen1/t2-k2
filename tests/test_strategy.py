@@ -9,6 +9,7 @@ from t2k2.models import Position
 from t2k2.strategy import (
     Action,
     HarvestRules,
+    SellAmount,
     Strategy,
     StrategyError,
     evaluate,
@@ -119,3 +120,32 @@ def test_fx_loss_wiping_out_gain_is_skipped() -> None:
     result = size_order(Position.model_validate(payload), HarvestRules())
     assert isinstance(result, str)
     assert "FX" in result
+
+
+def test_a_strategy_changes_how_much_is_sold_but_not_when() -> None:
+    amounts = {"aggressive": SellAmount(gain_fraction=0.2, max_position_sell_pct=10)}
+    rules = Strategy(by_strategy=amounts, stock_strategies={"NVDA_US_EQ": "aggressive"})
+    decision = evaluate(make_position(), rising_closes(), rules)
+    assert decision.order is not None
+    # Gain £480 of £1280 value; a fifth of the gain = 7.5% of the position
+    assert decision.order.quantity == Decimal("0.75")
+    assert decision.sized_by == "aggressive"
+    usual = evaluate(make_position(), rising_closes(), Strategy())
+    assert decision.signals == usual.signals and usual.sized_by is None
+    assert evaluate(make_position(), flat_closes(), rules).action is Action.HOLD
+
+
+def test_the_strategys_own_cap_applies() -> None:
+    amounts = {"aggressive": SellAmount(gain_fraction=1, max_position_sell_pct=10)}
+    rules = Strategy(by_strategy=amounts, stock_strategies={"NVDA_US_EQ": "aggressive"})
+    decision = evaluate(make_position(), rising_closes(), rules)
+    assert decision.order is not None and decision.order.quantity == Decimal("1.00")
+
+
+@pytest.mark.parametrize("listed", [{}, {"NVDA_US_EQ": "mild"}])
+def test_other_holdings_sell_the_usual_amount(listed: dict[str, str]) -> None:
+    amounts = {"aggressive": SellAmount(gain_fraction=0.2, max_position_sell_pct=10)}
+    rules = Strategy(by_strategy=amounts, stock_strategies=listed)
+    decision = evaluate(make_position(), rising_closes(), rules)
+    assert decision.order is not None and decision.order.quantity == Decimal("1.87")
+    assert decision.sized_by is None

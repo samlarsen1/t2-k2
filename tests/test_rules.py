@@ -190,3 +190,55 @@ def test_a_file_of_its_own_still_loads(tmp_path: Path) -> None:
     path = tmp_path / "mine.yaml"
     path.write_text(OWN)
     assert load_strategy(path).harvest.min_gain_pct == 33
+
+
+BY_STRATEGY = """\nsell:
+  by_strategy:
+    aggressive: { gain_fraction: 0.1, max_position_sell_pct: 5.0 }
+"""
+
+
+def test_the_folder_says_how_much_each_strategy_sells(app: Path) -> None:
+    edit(app.parent / "t2-config" / "strategy.yaml", "\nsell:\n", BY_STRATEGY)
+    loaded = rules.load_rules(settings("../t2-config"), app_dir=app)
+    amounts, name = loaded.strategy.harvest_for("PG_US_EQ")
+    assert (amounts.gain_fraction, amounts.max_position_sell_pct, name) == (0.1, 5, "aggressive")
+    assert amounts.order_expiry_days == loaded.strategy.harvest.order_expiry_days
+    for ticker in ("KO_US_EQ", "NOT_LISTED_EQ"):
+        assert loaded.strategy.harvest_for(ticker) == (loaded.strategy.harvest, None)
+
+
+@pytest.mark.parametrize(
+    ("name", "old", "new", "problem"),
+    [
+        ("strategy", "    aggressive: { g", "    agressive: { g", "no such strategy: agressive"),
+        ("strategy", ", max_position_sell_pct: 5.0 }", " }", "max_position_sell_pct"),
+        ("strategy", "gain_fraction: 0.1,", "gain_fraction: 0,", "greater than 0"),
+        ("strategy", "  by_strategy:\n    aggressive: {", "  by_strategy: [", "strategy.yaml"),
+        ("strategy", "\nsell:\n", "\nsell:\n  stock_strategies: {}\n", "belongs in stocks.yaml"),
+        ("stocks", "        strategy: aggressive\n", "", "needs a t212_ticker and a strategy"),
+        ("stocks", "PG_US_EQ", "KO_US_EQ", "listed once"),
+    ],
+)
+def test_mistakes_in_the_strategies_stop_the_run(
+    app: Path, name: str, old: str, new: str, problem: str
+) -> None:
+    folder = app.parent / "t2-config"
+    edit(folder / "strategy.yaml", "\nsell:\n", BY_STRATEGY)
+    edit(folder / f"{name}.yaml", old, new)
+    with pytest.raises(StrategyError, match=problem):
+        rules.load_rules(settings("../t2-config"), app_dir=app)
+
+
+def test_a_file_of_its_own_cant_sell_by_strategy(app: Path, tmp_path: Path) -> None:
+    path = tmp_path / "mine.yaml"
+    path.write_text("by_strategy: {mild: {gain_fraction: 0.1, max_position_sell_pct: 5}}\n")
+    with pytest.raises(StrategyError, match="needs T2_CONFIG_DIR"):
+        rules.load_rules(settings(), path, app)
+
+
+def test_example_rules_with_strategies_added_are_still_the_example(app: Path) -> None:
+    folder = app.parent / "t2-config"
+    shutil.copy(EXAMPLES / "strategy.example.yaml", folder / "strategy.yaml")
+    edit(folder / "strategy.yaml", "\nsell:\n", BY_STRATEGY)
+    assert rules.load_rules(settings("../t2-config"), app_dir=app).is_example

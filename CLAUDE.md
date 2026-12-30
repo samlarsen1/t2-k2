@@ -39,5 +39,8 @@ Scheduled weekly, Tuesday 22:00 Europe/London, by `deploy/systemd/t2k2.timer` (i
 - Respect Trading212 rate limits (order placement 1 req/2s); don't add loops that hammer the API.
 - Style: ruff (line length 100), full type hints passing `mypy --strict`, Google-style docstrings on public APIs, structured logging, specific exceptions — never swallow silently.
 - Tests: add for every feature/fix under `tests/`. Mock all external APIs with realistic payloads, including error cases (timeouts, 5xx, rate limits, order rejections).
+- **Never write a full version in a file.** `VERSION` has the first two numbers. Raise it only for a
+  feature or a breaking change. After the merge, `t2-hq` counts the last number from the release tags,
+  then releases and deploys. Merging only documents, tests or repository settings releases nothing.
 - Git: atomic commits, clear messages, no force-push to shared branches. Commit only on `feature/<name>`, `bug/<name>`, `task/<name>` or `hotfix/<name>` branches (lowercase-with-hyphens); never directly on `main`.
 - Keep changes scoped — no unrelated refactors alongside fixes.

@@ -132,6 +132,7 @@ class HarvestReport:
                     else str(d.order.limit_price),
                     "timeValidity": d.order.time_validity,
                     "estimatedValue": str(d.order.estimated_value),
+                    "sizedBy": d.sized_by,
                     "status": o.order_status.value if o.order_status else None,
                     "id": o.order_id,
                     "error": o.error,

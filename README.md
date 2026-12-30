@@ -177,7 +177,7 @@ The rules are your own, and live in a private folder that all the T2 apps share.
 one up. T2-K2 uses the first of these:
 
 1. `T2_CONFIG_DIR`, such as `../t2-config`, starting at this app's own folder: the `sell` section of
-   its `strategy.yaml`, and `yahoo_symbols` in its `stocks.yaml`. If the folder, a file or a setting is
+   its `strategy.yaml`, and each stock's strategy and `yahoo_symbols` in its `stocks.yaml`. If the folder, a file or a setting is
    missing, the run stops.
 2. A `config/strategy.yaml` of your own in this checkout, if there is one. Git ignores it.
 3. The made-up files in [`examples/`](examples). **`--execute` is refused on these**, and on a copy of
@@ -186,6 +186,18 @@ one up. T2-K2 uses the first of these:
 Unknown keys are rejected, so a typo fails the run instead of silently using a default. Each run report
 records the configuration's folder and Git commit under `result.config`.
 
+- `by_strategy` (optional, only with `T2_CONFIG_DIR`): sells a different amount of the stocks on a
+  strategy, looked up in `stocks.yaml`. Both settings are needed for each strategy named:
+
+  ```yaml
+  sell:
+    by_strategy:
+      aggressive: { gain_fraction: 0.1, max_position_sell_pct: 5.0 }
+  ```
+
+  A strategy that isn't named, and a holding that isn't in `stocks.yaml`, uses the amounts in `harvest`.
+  It changes only how much is sold, never whether a holding is overbought. A name that isn't one of
+  the `buy` modes stops the run. The run report's `sizedBy` says which strategy sized an order.
 - `exclude_tickers`: Trading212 tickers never to sell (core holdings).
 - `yahoo_symbols`: fixes for tickers the automatic mapping gets wrong. The mapping handles
   `AAPL_US_EQ → AAPL`, `BRK_B_US_EQ → BRK-B`, `SHOP_CA_EQ → SHOP.TO` and lower-case exchange
