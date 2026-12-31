@@ -1,5 +1,7 @@
 # T2-K2 — Gain Harvester
 
+<p align="center"><img src="docs/images/t2-k2.jpg" width="320" alt="t2-k2: a robot cube; its screen shows a rising chart and the word ASK"></p>
+
 Fetches your current Trading212 holdings, checks each one against configurable **overbought**
 rules, and trims the overbought winners to lock in part of their gains.
 
